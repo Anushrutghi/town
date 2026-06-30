@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Anushrut Town — Interactive Game Engine Portfolio</title>
+    <style>
+        /* CSS RESET & VIEWPORT SETUP */
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            margin: 0;
+            padding: 0;
+        }
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #07070a;
+            font-family: 'Courier New', Courier, monospace;
+        }
+        canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+        }
+
+        /* CINEMATIC INTRODUCTION INTRO SCREEN */
+        #intro-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #000000;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            transition: opacity 2s ease-in-out;
+            color: #ffffff;
+            cursor: pointer;
+        }
+        .intro-title {
+            font-size: 28px;
+            letter-spacing: 4px;
+            margin-bottom: 20px;
+            text-transform: uppercase;
+            text-shadow: 0 0 10px rgba(255, 255, 255, 0.5);
+            animation: pulse 2.5s infinite alternate;
+        }
+        .intro-sub {
+            font-size: 12px;
+            color: #888888;
+            letter-spacing: 2px;
+        }
+
+        /* TEXT TERMINAL BOX OVERLAY */
+        #dialogue-container {
+            display: none;
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 90%;
+            max-width: 650px;
+            background: rgba(10, 10, 15, 0.95);
+            border: 2px solid #00ffcc;
+            box-shadow: 0 0 15px rgba(0, 255, 204, 0.2);
+            padding: 16px 20px;
+            color: #00ffcc;
+            font-size: 14px;
+            line-height: 1.5;
+            z-index: 50;
+        }
+        #dialogue-title {
+            font-weight: bold;
+            margin-bottom: 6px;
+            text-transform: uppercase;
+            color: #fff;
+            text-shadow: 0 0 5px #00ffcc;
+        }
+        #dialogue-text {
+            min-height: 42px;
+        }
+        .dialogue-prompt {
+            text-align: right;
+            font-size: 10px;
+            color: rgba(0, 255, 204, 0.5);
+            margin-top: 5px;
+            animation: flash 1s infinite ease-in-out;
+        }
+
+        /* MOBILE TOUCH CONTROLS PANEL */
+        #mobile-hud {
+            display: none;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 40;
+        }
+        .touch-interactive {
+            position: absolute;
+            pointer-events: auto;
+        }
+        #v-joystick-bound {
+            bottom: 50px;
+            left: 50px;
+            width: 110px;
+            height: 110px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 2px dashed rgba(0, 255, 204, 0.3);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        #v-joystick-thumb {
+            width: 45px;
+            height: 45px;
+            background: rgba(0, 255, 204, 0.4);
+            border: 1px solid #00ffcc;
+            border-radius: 50%;
+            box-shadow: 0 0 8px rgba(0, 255, 204, 0.4);
+        }
+        #v-btn-container {
+            bottom: 50px;
+            right: 50px;
+            width: 150px;
+            height: 150px;
+        }
+        .v-btn {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            font-weight: bold;
+            font-size: 18px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: absolute;
+        }
+        #btn-action-A {
+            bottom: 5px;
+            right: 5px;
+            background: rgba(0, 255, 204, 0.15);
+            border: 2px solid #00ffcc;
+            color: #00ffcc;
+            text-shadow: 0 0 5px #00ffcc;
+        }
+        #btn-dash-B {
+            top: 5px;
+            left: 5px;
+            background: rgba(255, 51, 102, 0.15);
+            border: 2px solid #ff3366;
+            color: #ff3366;
+            text-shadow: 0 0 5px #ff3366;
+        }
+
+        /* INFRASTRUCTURE ANIMATIONS */
+        @keyframes pulse {
+            0% { opacity: 0.6; transform: scale(0.98); }
+            100% { opacity: 1; transform: scale(1.02); }
+        }
+        @keyframes flash {
+            0%, 100% { opacity: 0.3; }
+            50% { opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="intro-overlay" onclick="bootGameEngine()">
+        <div class="intro-title">Welcome to Anushrut Town</div>
+        <div class="intro-sub">CLICK / TAP TO ENTER WORLD SPACE</div>
+    </div>
+
+    <div id="dialogue-container">
+        <div id="dialogue-title">SYSTEM GUIDE</div>
+        <div id="dialogue-text">... Loading System Diagnostics ...</div>
+        <div class="dialogue-prompt">PRESS [E] OR INTERACT TO CONTINUE</div>
+    </div>
+
+    <div id="mobile-hud">
+        <div id="v-joystick-bound" class="touch-interactive">
+            <div id="v-joystick-thumb"></div>
+        </div>
+        <div id="v-btn-container" class="touch-interactive">
+            <div id="btn-dash-B" class="v-btn">B</div>
+            <div id="btn-action-A" class="v-btn">A</div>
+        </div>
+    </div>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <script>
+        // --- CENTRAL PERSISTENT APPLICATION GAME STATE ---
+        class GameState {
+            constructor() {
+                this.saveKey = 'anushrut_town_engine_save';
+                this.data = {
+                    playerPosition: { x: 3200, y: 3260 }, // Centered map spawn coordinates
+                    knowledgePoints: 10,
+                    completedQuests: [],
+                    discoveredLocations: []
+                };
+                this.load();
+            }
+            load() {
+                const stored = localStorage.getItem(this.saveKey);
+                if (stored) {
+                    try { this.data = JSON.parse(stored); } catch (e) { console.warn("Save sync initialization failed:", e); }
+                }
+            }
+            save() {
+                localStorage.setItem(this.saveKey, JSON.stringify(this.data));
+            }
+        }
+
+        // --- PLATFORM INPUT TRANSLATION MATRIX ---
+        class InputManager {
+            constructor() {
+                this.current = { moveX: 0, moveY: 0, action: false, dash: false };
+                this.isMobile = false;
+                this.keys = {};
+                this.joystickActive = false;
+                this.joystickCenter = { x: 0, y: 0 };
+                
+                this.evaluateHardwareContext();
+                this.bindInputListeners();
+            }
+
+            evaluateHardwareContext() {
+                this.isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || ('ontouchstart' in window);
+                if (this.isMobile) {
+                    document.getElementById('mobile-hud').style.display = 'block';
+                }
+            }
+
+            bindInputListeners() {
+                // Desktop Keyboard Hooks
+                window.addEventListener('keydown', (e) => { this.keys[e.key.toLowerCase()] = true; });
+                window.addEventListener('keyup', (e) => { this.keys[e.key.toLowerCase()] = false; });
+
+                if (this.isMobile) {
+                    const bound = document.getElementById('v-joystick-bound');
+                    const thumb = document.getElementById('v-joystick-thumb');
+
+                    bound.addEventListener('touchstart', (e) => {
+                        this.joystickActive = true;
+                        const rect = bound.getBoundingClientRect();
+                        this.joystickCenter = {
+                            x: rect.left + rect.width / 2,
+                            y: rect.top + rect.height / 2
+                        };
+                        e.preventDefault();
+                    }, { passive: false });
+
+                    bound.addEventListener('touchmove', (e) => {
+                        if (!this.joystickActive) return;
+                        const touch = e.touches[0];
+                        const dx = touch.clientX - this.joystickCenter.x;
+                        const dy = touch.clientY - this.joystickCenter.y;
+                        const radius = Math.sqrt(dx*dx + dy*dy);
+                        const maxLimit = 35;
+
+                        if (radius === 0) {
+                            this.current.moveX = 0;
+                            this.current.moveY = 0;
+                        } else {
+                            const angle = Math.atan2(dy, dx);
+                            const dynamicIntensity = Math.min(radius, maxLimit) / maxLimit;
+                            this.current.moveX = Math.cos(angle) * dynamicIntensity;
+                            this.current.moveY = Math.sin(angle) * dynamicIntensity;
+
+                            const tx = Math.cos(angle) * (dynamicIntensity * maxLimit);
+                            const ty = Math.sin(angle) * (dynamicIntensity * maxLimit);
+                            thumb.style.transform = `translate(${tx}px, ${ty}px)`;
+                        }
+                        e.preventDefault();
+                    }, { passive: false });
+
+                    window.addEventListener('touchend', () => {
+                        this.joystickActive = false;
+                        this.current.moveX = 0;
+                        this.current.moveY = 0;
+                        thumb.style.transform = 'translate(0px, 0px)';
+                    });
+
+                    // Mobile Virtual Controls Mapping Setup
+                    const btnA = document.getElementById('btn-action-A');
+                    const btnB = document.getElementById('btn-dash-B');
+
+                    btnA.addEventListener('touchstart', (e) => { this.current.action = true; e.preventDefault(); });
+                    btnA.addEventListener('touchend', () => this.current.action = false);
+                    btnB.addEventListener('touchstart', (e) => { this.current.dash = true; e.preventDefault(); });
+                    btnB.addEventListener('touchend', () => this.current.dash = false);
+                }
+            }
+
+            update() {
+                if (!this.isMobile) {
+                    this.current.moveX = 0;
+                    this.current.moveY = 0;
+
+                    if (this.keys['w'] || this.keys['arrowup']) this.current.moveY = -1;
+                    if (this.keys['s'] || this.keys['arrowdown']) this.current.moveY = 1;
+                    if (this.keys['a'] || this.keys['arrowleft']) this.current.moveX = -1;
+                    if (this.keys['d'] || this.keys['arrowright']) this.current.moveX = 1;
+
+                    // Standardize vector velocity magnitude along diagonal headings
+                    if (this.current.moveX !== 0 && this.current.moveY !== 0) {
+                        this.current.moveX *= 0.7071;
+                        this.current.moveY *= 0.7071;
+                    }
+
+                    this.current.action = !!(this.keys['e'] || this.keys[' ']);
+                    this.current.dash = !!this.keys['shift'];
+                }
+            }
+        }
+
+        // --- MATRICES VIEWPORT FOCUS CAMERA CONTROLLER ---
+        class SmoothCamera {
+            constructor() {
+                this.x = 3200;
+                this.y = 3200;
+                this.zoom = 2.5;
+                this.lerpSpeed = 0.08;
+            }
+            update(player) {
+                // Tracking LERP equation logic application step
+                this.x += (player.x - this.x) * this.lerpSpeed;
+                this.y += (player.y - this.y) * this.lerpSpeed;
+            }
+            setViewportScale(width, height) {
+                if (width < 500) this.zoom = 1.6;
+                else if (width < 1050) this.zoom = 2.1;
+                else this.zoom = 2.7;
+            }
+        }
+
+        // --- SPATIAL COORD INTERACTION ZONE TRIGGER DICTIONARY ---
+        class InteractionEngine {
+            constructor() {
+                this.zones = [
+                    { x: 3160, y: 2800, r: 90, name: "Skills Laboratory", text: "Welcome to the Skills Lab. Holo-displays reveal mastery in Python, JavaScript, Linux, and Advanced Cloud Security Architectures." },
+                    { x: 3450, y: 2840, r: 100, name: "Research Institute", text: "Research Complex Hub. Inside, interactive terminals show academic papers on Explainable AI (XAI) and Total Energy Recirculation." },
+                    { x: 2850, y: 3400, r: 90, name: "Music Studio", text: "Studio Node [Identity: Beatable Boxy]. Oscilloscope lines glow, playing back tracking channels, synthesizers, and streaming API audio catalogs." },
+                    { x: 3450, y: 3400, r: 95, name: "Certificate Museum", text: "The Certificate Museum. High-resolution vector framed artwork display layers reveal global certifications, engineering credentials, and honors." },
+                    { x: 3200, y: 3160, r: 60, name: "Town Guide NPC", text: "Greetings Traveler! Welcome to Anushrut Town. Walk across the stone paths to visit different zones of Anushrut Ghimire's engineering journey!" }
+                ];
+                this.activeZone = null;
+                this.uiContainer = document.getElementById('dialogue-container');
+                this.uiText = document.getElementById('dialogue-text');
+                this.uiTitle = document.getElementById('dialogue-title');
+            }
+
+            evaluateProximity(player, input) {
+                let match = null;
+                for (let zone of this.zones) {
+                    const distance = Math.sqrt(Math.pow(player.x - zone.x, 2) + Math.pow(player.y - zone.y, 2));
+                    if (distance <= zone.r) {
+                        match = zone;
+                        break;
+                    }
+                }
+
+                if (match) {
+                    if (this.activeZone !== match) {
+                        this.activeZone = match;
+                        this.displayDialogue(match.name, match.text);
+                    }
+                } else {
+                    if (this.activeZone !== null) {
+                        this.activeZone = null;
+                        this.uiContainer.style.display = 'none';
+                    }
+                }
+            }
+
+            displayDialogue(title, line) {
+                this.uiContainer.style.display = 'block';
+                this.uiTitle.innerText = title;
+                this.uiText.innerText = line;
+            }
+        }
+
+        // --- SPATIAL MAP GENERATION MATRIX WITH RENDER EXPONENT CULLING ---
+        class WorldMap {
+            constructor() {
+                this.tileUnit = 32;
+                this.gridDimensions = 200; // Total 200x200 canvas tile unit boundaries
+                this.layers = [ [], [], [] ];
+                this.structures = [];
+                
+                this.generateTerrainStructure();
+            }
+
+            generateTerrainStructure() {
+                for (let r = 0; r < this.gridDimensions; r++) {
+                    this.layers[0][r] = new Array(this.gridDimensions).fill(1); // Layer 0: Ground Meadows Grass
+                    this.layers[1][r] = new Array(this.gridDimensions).fill(0); // Layer 1: Road stone textures
+                    this.layers[2][r] = new Array(this.gridDimensions).fill(0); // Layer 2: Solid Collision structures
+                }
+
+                // Inject interconnected stone highway path blocks down cross center grids
+                for (let idx = 10; idx < 190; idx++) {
+                    for (let widthOffset = 97; widthOffset <= 103; widthOffset++) {
+                        this.layers[1][idx][widthOffset] = 2; 
+                        this.layers[1][widthOffset][idx] = 2;
+                    }
+                }
+
+                // Plant structural project sectors mapping grids
+                this.buildStructuralSector(94, 82, 10, 8, "Skills Laboratory", '#00ffa2');
+                this.buildStructuralSector(106, 83, 13, 9, "Research Institute", '#e6b800');
+                this.buildStructuralSector(86, 104, 11, 8, "Music Studio", '#df00ff');
+                this.buildStructuralSector(106, 104, 12, 8, "Certificate Museum", '#ffffff');
+            }
+
+            buildStructuralSector(tx, ty, tw, th, label, hexadecimalColor) {
+                const mapBorders = {
+                    x: tx * this.tileUnit, y: ty * this.tileUnit,
+                    w: tw * this.tileUnit, h: th * this.tileUnit,
+                    label: label, tint: hexadecimalColor
+                };
+                this.structures.push(mapBorders);
+
+                // Apply dynamic solid mapping layout indexes onto physical blocking layer matrix 2
+                for (let coordinateY = ty; coordinateY < ty + th; coordinateY++) {
+                    for (let coordinateX = tx; coordinateX < tx + tw; coordinateX++) {
+                        this.layers[2][coordinateY][coordinateX] = 5;
+                    }
+                }
+            }
+
+            evaluateSolidWallIntersection(x, y, width, height) {
+                const cellLeft = Math.floor(x / this.tileUnit);
+                const cellRight = Math.floor((x + width) / this.tileUnit);
+                const cellTop = Math.floor(y / this.tileUnit);
+                const cellBottom = Math.floor((y + height) / this.tileUnit);
+
+                if (cellLeft < 0 || cellRight >= this.gridDimensions || cellTop < 0 || cellBottom >= this.gridDimensions) {
+                    return true;
+                }
+
+                for (let cy = cellTop; cy <= cellBottom; cy++) {
+                    for (let cx = cellLeft; cx <= cellRight; cx++) {
+                        if (this.layers[2][cy][cx] !== 0) return true;
+                    }
+                }
+                return false;
+            }
+
+            render(ctx, camera, windowW, windowH) {
+                const zoomTileUnit = this.tileUnit * camera.zoom;
+
+                // Active Culling Window boundary coordinates extraction tracking bounds
+                const startCellX = Math.max(0, Math.floor((camera.x * camera.zoom - windowW / 2) / zoomTileUnit));
+                const endCellX = Math.min(this.gridDimensions, Math.ceil((camera.x * camera.zoom + windowW / 2) / zoomTileUnit) + 1);
+                const startCellY = Math.max(0, Math.floor((camera.y * camera.zoom - windowH / 2) / zoomTileUnit));
+                const endCellY = Math.min(this.gridDimensions, Math.ceil((camera.y * camera.zoom + windowH / 2) / zoomTileUnit) + 1);
+
+                // Layer Rendering Passes
+                for (let layerNum = 0; layerNum < 2; layerNum++) {
+                    for (let cy = startCellY; cy < endCellY; cy++) {
+                        for (let cx = startCellX; cx < endCellX; cx++) {
+                            const unitId = this.layers[layerNum][cy][cx];
+                            if (unitId === 0) continue;
+
+                            ctx.fillStyle = unitId === 1 ? '#1a3a24' : '#2d2d35'; // Grass vs Pathway
+                            ctx.fillRect(cx * zoomTileUnit, cy * zoomTileUnit, zoomTileUnit + 0.4, zoomTileUnit + 0.4);
+                        }
+                    }
+                }
+
+                // Isometric Structural Landmark Box Layer Rendering Pass
+                this.structures.forEach(struct => {
+                    ctx.fillStyle = struct.tint;
+                    ctx.globalAlpha = 0.15;
+                    ctx.fillRect(struct.x * camera.zoom, struct.y * camera.zoom, struct.w * camera.zoom, struct.h * camera.zoom);
+                    
+                    ctx.globalAlpha = 1.0;
+                    ctx.strokeStyle = struct.tint;
+                    ctx.lineWidth = Math.max(1.5, camera.zoom * 0.7);
+                    ctx.strokeRect(struct.x * camera.zoom, struct.y * camera.zoom, struct.w * camera.zoom, struct.h * camera.zoom);
+
+                    // Dynamic text rendering alignment calculation
+                    ctx.fillStyle = struct.tint;
+                    ctx.font = `bold ${Math.floor(11 * camera.zoom)}px monospace`;
+                    ctx.textAlign = 'center';
+                    ctx.fillText(struct.label, (struct.x + struct.w / 2) * camera.zoom, (struct.y + struct.h / 2) * camera.zoom);
+                });
+            }
+        }
+
+        // --- PHYSICAL PLAYER INSTANCE AND MOVEMENT CONTROLLER ---
+        class PlayerCharacter {
+            constructor(spawnCoord) {
+                this.x = spawnCoord.x;
+                this.y = spawnCoord.y;
+                this.w = 20;
+                this.h = 28;
+                this.baseVelocity = 0.15; // Pixel steps per millisecond scalar
+            }
+
+            update(dt, input, map) {
+                const velocityModifier = input.current.dash ? 1.85 : 1.0;
+                const dynamicFrameStep = this.baseVelocity * velocityModifier * dt;
+
+                // Independent Axis Resolution calculations prevent wall friction sticking errors
+                if (input.current.moveX !== 0) {
+                    this.x += input.current.moveX * dynamicFrameStep;
+                    if (map.evaluateSolidWallIntersection(this.x, this.y, this.w, this.h)) {
+                        this.x -= input.current.moveX * dynamicFrameStep; // Collision rollback step
+                    }
+                }
+
+                if (input.current.moveY !== 0) {
+                    this.y += input.current.moveY * dynamicFrameStep;
+                    if (map.evaluateSolidWallIntersection(this.x, this.y, this.w, this.h)) {
+                        this.y -= input.current.moveY * dynamicFrameStep; // Collision rollback step
+                    }
+                }
+            }
+
+            render(ctx, camera) {
+                // Main player block structure positioning mapping coordinates
+                ctx.fillStyle = '#00ffcc';
+                ctx.shadowColor = '#00ffcc';
+                ctx.shadowBlur = 10;
+                ctx.fillRect(this.x * camera.zoom, this.y * camera.zoom, this.w * camera.zoom, this.h * camera.zoom);
+                ctx.shadowBlur = 0; // Immediate filter matrix cycle clear to preserve map drawing speed
+            }
+        }
+
+        // --- CYBER CLOUD ENVIRONMENTAL GRADIENT TIME SCHEDULER ---
+        class AtmosphereEngine {
+            constructor() {
+                this.currentTimeClock = 14.0; // Starts at afternoon sun position tracking hours
+                this.clockProgressionSpeed = 0.00003; 
+            }
+            update(dt) {
+                this.currentTimeClock += this.clockProgressionSpeed * dt;
+                if (this.currentTimeClock >= 24.0) this.currentTimeClock = 0.0;
+            }
+            applyAtmosphericTint(ctx, screenW, screenH) {
+                let atmosphericOpacity = 0;
+                let colorMatrixString = '0,0,0';
+
+                if (this.currentTimeClock > 18.0 || this.currentTimeClock < 5.5) {
+                    // Dark Cyber Blue ambient layer values tracking night
+                    const eveningFactor = this.currentTimeClock > 18.0 ? (this.currentTimeClock - 18.0) / 6.0 : (5.5 - this.currentTimeClock) / 5.5;
+                    atmosphericOpacity = Math.min(eveningFactor, 1.0) * 0.75;
+                    colorMatrixString = '8, 10, 26';
+                } else if (this.currentTimeClock > 15.5 && this.currentTimeClock <= 18.0) {
+                    // Golden Sunset Orange interpolation tracking period
+                    atmosphericOpacity = ((this.currentTimeClock - 15.5) / 2.5) * 0.5;
+                    colorMatrixString = '245, 90, 35';
+                }
+
+                if (atmosphericOpacity > 0) {
+                    ctx.fillStyle = `rgba(${colorMatrixString}, ${atmosphericOpacity})`;
+                    ctx.fillRect(0, 0, screenW, screenH);
+                }
+            }
+        }
+
+        // --- STATIC HUD RUNTIME ANALYTICS MODULE DISPLAY ---
+        class StaticHUDOverlay {
+            draw(ctx, screenW, screenH, inputObj, envObj, characterObj) {
+                ctx.fillStyle = 'rgba(6, 7, 13, 0.85)';
+                ctx.strokeStyle = '#00ffcc';
+                ctx.lineWidth = 1.5;
+                
+                ctx.fillRect(20, 20, 300, 115);
+                ctx.strokeRect(20, 20, 300, 115);
+
+                ctx.fillStyle = '#00ffcc';
+                ctx.font = '11px monospace';
+                ctx.textAlign = 'left';
+
+                const hourString = Math.floor(envObj.currentTimeClock).toString().padStart(2, '0');
+                const minuteString = Math.floor((envObj.currentTimeClock % 1) * 60).toString().padStart(2, '0');
+
+                ctx.fillText(`SYSTEM STATUS : ACTIVE RENDER NODE`, 32, 40);
+                ctx.fillText(`LOCATION      : ANUSHRUT TOWN CENTRAL`, 32, 58);
+                ctx.fillText(`COORDINATES   : X ${Math.floor(characterObj.x)} / Y ${Math.floor(characterObj.y)}`, 32, 76);
+                ctx.fillText(`SIMULATOR TIME: ${hourString}:${minuteString} GMT`, 32, 94);
+                ctx.fillText(`HARDWARE INPUT: ${inputObj.isMobile ? "MOBILE VIRTUAL JOYSTICK" : "KEYBOARD CORE [WASD]"}`, 32, 112);
+            }
+        }
+
+        // --- CENTRAL ARCHITECTURAL ENGINE BOOTSTRAPPER CONTEXT ---
+        class CoreArchitectureEngine {
+            constructor() {
+                this.canvas = document.getElementById('gameCanvas');
+                this.ctx = this.canvas.getContext('2d');
+                this.lastFrameTimestamp = 0;
+                this.fixedTickAccumulator = 0;
+                this.targetLogicStepMs = 1000 / 60; // 60Hz evaluation lock boundary step
+
+                this.state = new GameState();
+                this.input = new InputManager();
+                this.camera = new SmoothCamera();
+                this.map = new WorldMap();
+                this.player = new PlayerCharacter(this.state.data.playerPosition);
+                this.environment = new AtmosphereEngine();
+                this.interact = new InteractionEngine();
+                this.hud = new StaticHUDOverlay();
+
+                this.ctx.imageSmoothingEnabled = false;
+                this.configureCanvasSizing();
+
+                window.addEventListener('resize', () => this.configureCanvasSizing());
+            }
+
+            configureCanvasSizing() {
+                const devicePixelScale = window.devicePixelRatio || 1;
+                this.canvas.width = window.innerWidth * devicePixelScale;
+                this.canvas.height = window.innerHeight * devicePixelScale;
+                this.ctx.imageSmoothingEnabled = false;
+                this.camera.setViewportScale(window.innerWidth, window.innerHeight);
+            }
+
+            run() {
+                this.lastFrameTimestamp = performance.now();
+                requestAnimationFrame((timestamp) => this.executionLoop(timestamp));
+            }
+
+            executionLoop(currentTimestamp) {
+                let computedDeltaTime = currentTimestamp - this.lastFrameTimestamp;
+                if (computedDeltaTime > 250) computedDeltaTime = 250; // Guard anchor step against process freezing
+                this.lastFrameTimestamp = currentTimestamp;
+
+                this.fixedTickAccumulator += computedDeltaTime;
+
+                // Enforce uniform frame step logic ticks across varying monitor refresh frequencies (60Hz - 144Hz+)
+                while (this.fixedTickAccumulator >= this.targetLogicStepMs) {
+                    this.updateLogic(this.targetLogicStepMs);
+                    this.fixedTickAccumulator -= this.targetLogicStepMs;
+                }
+
+                this.renderGraphics();
+                requestAnimationFrame((timestamp) => this.executionLoop(timestamp));
+            }
+
+            updateLogic(dt) {
+                this.input.update();
+                this.player.update(dt, this.input, this.map);
+                this.camera.update(this.player);
+                this.environment.update(dt);
+                this.interact.evaluateProximity(this.player, this.input);
+
+                // Auto-sync current coordinates profile back to storage architecture data frame 
+                this.state.data.playerPosition = { x: this.player.x, y: this.player.y };
+            }
+
+            renderGraphics() {
+                this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+
+                this.ctx.save();
+                // Apply spatial transformation logic grid mapping cameras matrix coordinates 
+                this.ctx.translate(
+                    Math.floor(this.canvas.width / 2 - this.camera.x * this.camera.zoom),
+                    Math.floor(this.canvas.height / 2 - this.camera.y * this.camera.zoom)
+                );
+
+                this.map.render(this.ctx, this.camera, this.canvas.width, this.canvas.height);
+                
+                // Render guide post NPC avatar indicator marker block
+                this.ctx.fillStyle = '#e6b800';
+                this.ctx.fillRect(3200 * this.camera.zoom, 3140 * this.camera.zoom, 16 * this.camera.zoom, 22 * this.camera.zoom);
+
+                this.player.render(this.ctx, this.camera);
+
+                this.ctx.restore();
+
+                // Screen-space interface drawing passes
+                this.environment.applyAtmosphericTint(this.ctx, this.canvas.width, this.canvas.height);
+                this.hud.draw(this.ctx, this.canvas.width, this.canvas.height, this.input, this.environment, this.player);
+            }
+        }
+
+        // --- APPLICATION LAYER INTERACTION BOOT EXECUTION TRIGGER ---
+        let runtimeSystemInstance = null;
+        function bootGameEngine() {
+            const entryScreenOverlay = document.getElementById('intro-overlay');
+            entryScreenOverlay.style.opacity = '0';
+            
+            setTimeout(() => {
+                entryScreenOverlay.style.display = 'none';
+                if (!runtimeSystemInstance) {
+                    runtimeSystemInstance = new CoreArchitectureEngine();
+                    runtimeSystemInstance.run();
+                }
+            }, 2000); // Wait for the transition to complete
+        }
+    </script>
+</body>
+</html>
